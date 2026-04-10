@@ -17,6 +17,38 @@ router.get("/", authMiddleware, async (req: AuthRequest, res: Response) => {
   }
 });
 
+// 本を検索（全ユーザーの本から検索）
+router.get(
+  "/search",
+  authMiddleware,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const keyword = req.query.q as string;
+      const status = req.query.status as string;
+
+      const books = await prisma.book.findMany({
+        where: {
+          OR: [
+            { title: { contains: keyword } },
+            { author: { contains: keyword } },
+            { note: { contains: keyword } },
+          ],
+          ...(status ? { status } : {}),
+        },
+        include: {
+          user: true,
+          reviews: true,
+        },
+        orderBy: { createdAt: "desc" },
+      });
+
+      res.json(books);
+    } catch (error) {
+      res.status(500).json({ error: "サーバーエラーが発生しました" });
+    }
+  }
+);
+
 // 本を登録
 router.post("/", authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
