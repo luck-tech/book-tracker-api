@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import prisma from "../lib/prisma";
+import { authMiddleware, AuthRequest } from "../middleware/auth";
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || "default-secret";
@@ -64,5 +65,27 @@ router.post("/login", async (req: Request, res: Response) => {
     res.status(500).json({ error: "サーバーエラーが発生しました" });
   }
 });
+
+// ユーザープロフィール取得
+router.get(
+  "/profile/:userId",
+  async (req: Request, res: Response) => {
+    try {
+      const user = await prisma.user.findUnique({
+        where: { id: req.params.userId as string },
+        include: { books: true },
+      });
+
+      if (!user) {
+        res.status(404).json({ error: "ユーザーが見つかりません" });
+        return;
+      }
+
+      res.json(user);
+    } catch (error) {
+      res.status(500).json({ error: "サーバーエラーが発生しました" });
+    }
+  }
+);
 
 export default router;
