@@ -22,6 +22,24 @@ router.get(
   }
 );
 
+// 本の平均評価を再計算する
+async function updateBookRating(bookId: string) {
+  const reviews = await prisma.review.findMany({
+    where: { bookId },
+  });
+
+  let total = 0;
+  for (const review of reviews) {
+    total += review.rating;
+  }
+  const average = total / reviews.length;
+
+  await prisma.book.update({
+    where: { id: bookId },
+    data: { rating: Math.round(average) },
+  });
+}
+
 // レビューを投稿
 router.post(
   "/books/:bookId/reviews",
@@ -29,6 +47,7 @@ router.post(
   async (req: AuthRequest, res: Response) => {
     try {
       const { content, rating } = req.body;
+      const bookId = req.params.bookId as string;
 
       if (!content || rating === undefined) {
         res.status(400).json({ error: "内容と評価は必須です" });
@@ -44,10 +63,12 @@ router.post(
         data: {
           content,
           rating,
-          bookId: req.params.bookId as string,
+          bookId,
           userId: req.userId!,
         },
       });
+
+      updateBookRating(bookId);
 
       res.status(201).json(review);
     } catch (error) {
@@ -79,6 +100,26 @@ router.delete(
       await prisma.review.delete({ where: { id: req.params.id as string } });
 
       res.json({ message: "削除しました" });
+    } catch (error) {
+      res.status(500).json({ error: "サーバーエラーが発生しました" });
+    }
+  }
+);
+
+// レビューを編集
+router.put(
+  "/reviews/:id",
+  authMiddleware,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const { content, rating } = req.body;
+
+      const review = await prisma.review.update({
+        where: { id: req.params.id as string },
+        data: { content, rating },
+      });
+
+      res.json(review);
     } catch (error) {
       res.status(500).json({ error: "サーバーエラーが発生しました" });
     }
